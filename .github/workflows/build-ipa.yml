@@ -20,6 +20,14 @@ jobs:
       - name: 安装 XcodeGen
         run: brew install xcodegen
 
+      - name: 读取版本号
+        id: ver
+        working-directory: src
+        run: |
+          V=$(grep -m1 'MARKETING_VERSION' project.yml | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version=$V" >> $GITHUB_OUTPUT
+          echo "编译 GH $V"
+
       - name: 编译（不签名）
         working-directory: src
         run: |
@@ -33,16 +41,16 @@ jobs:
         working-directory: src
         run: |
           set -eo pipefail
+          V=${{ steps.ver.outputs.version }}
           APP=build/Build/Products/Release-iphoneos/GH.app
-          test -d "$APP"
+          test -x "$APP/GH"
           rm -rf out && mkdir -p out/Payload
           cp -R "$APP" out/Payload/
-          cd out && zip -qry ../GH-unsigned-1.0.0.ipa Payload && cd ..
-          ls -lh GH-unsigned-1.0.0.ipa
-          unzip -l GH-unsigned-1.0.0.ipa | head -12
+          cd out && zip -qry "../GH-unsigned-$V.ipa" Payload && cd ..
+          ls -lh "GH-unsigned-$V.ipa"
 
       - uses: actions/upload-artifact@v4
         with:
           name: GH-unsigned-ipa
-          path: src/GH-unsigned-1.0.0.ipa
+          path: src/GH-unsigned-*.ipa
           retention-days: 30
