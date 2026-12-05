@@ -23,16 +23,16 @@ jobs:
       - name: 编译（不签名）
         working-directory: src
         run: |
-          set -e
+          set -eo pipefail
           xcodegen generate
           xcodebuild -project GH.xcodeproj -scheme GH -configuration Release -sdk iphoneos \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tail -30
+            build 2>&1 | tee /tmp/xcodebuild.log | tail -40
 
       - name: 打包 ipa
         working-directory: src
         run: |
-          set -e
+          set -eo pipefail
           APP=build/Build/Products/Release-iphoneos/GH.app
           test -d "$APP"
           rm -rf out && mkdir -p out/Payload
