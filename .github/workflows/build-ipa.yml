@@ -1,0 +1,48 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: 拉取私有源码
+        uses: actions/checkout@v4
+        with:
+          repository: 59062788/gh-ios
+          token: ${{ secrets.SRC_TOKEN }}
+          path: src
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 编译（不签名）
+        working-directory: src
+        run: |
+          set -e
+          xcodegen generate
+          xcodebuild -project GH.xcodeproj -scheme GH -configuration Release -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -30
+
+      - name: 打包 ipa
+        working-directory: src
+        run: |
+          set -e
+          APP=build/Build/Products/Release-iphoneos/GH.app
+          test -d "$APP"
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out && zip -qry ../GH-unsigned-1.0.0.ipa Payload && cd ..
+          ls -lh GH-unsigned-1.0.0.ipa
+          unzip -l GH-unsigned-1.0.0.ipa | head -12
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GH-unsigned-ipa
+          path: src/GH-unsigned-1.0.0.ipa
+          retention-days: 30
